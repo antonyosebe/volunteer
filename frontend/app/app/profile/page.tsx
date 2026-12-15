@@ -16,6 +16,10 @@ type Profile = {
   country: string | null;
   city: string | null;
   availability: string | null;
+  address: string | null;
+  interestedOrganisation: string | null;
+  professionalExpertise: string | null;
+  bio: string | null;
   clientType: string;
   isActive: boolean;
   photoPath: string | null;
@@ -30,6 +34,10 @@ type Draft = {
   country: string;
   workplace: string;
   availability: string;
+  address: string;
+  interestedOrganisation: string;
+  professionalExpertise: string;
+  bio: string;
   isPrivate: boolean;
 };
 
@@ -41,6 +49,10 @@ const emptyDraft: Draft = {
   country: "",
   workplace: "",
   availability: "",
+  address: "",
+  interestedOrganisation: "",
+  professionalExpertise: "",
+  bio: "",
   isPrivate: false,
 };
 
@@ -63,7 +75,8 @@ export default function Page() {
   const openedAt = useRef(0);
   const name = profile?.fullName || session?.fullName?.trim() || "Your profile";
   const email = profile?.email || session?.email;
-  const canEditPhoto = (profile?.clientType || session?.clientType) === "volunteer";
+  const volunteer = (profile?.clientType || session?.clientType) === "volunteer";
+  const canEditPhoto = volunteer;
   const shownPhoto = photoPreview || (removePhoto ? null : photoAddress(profile?.photoPath, photoVersion));
 
   useEffect(() => {
@@ -104,6 +117,10 @@ export default function Page() {
       country: profile?.country || "",
       workplace: profile?.workplace || "",
       availability: profile?.availability || "",
+      address: profile?.address || "",
+      interestedOrganisation: profile?.interestedOrganisation || "",
+      professionalExpertise: profile?.professionalExpertise || "",
+      bio: profile?.bio || "",
       isPrivate: Boolean(profile?.isPrivate),
     });
     setMessage(null);
@@ -205,6 +222,10 @@ export default function Page() {
           country: draft.country,
           city: draft.city,
           availability: draft.availability,
+          address: draft.address,
+          interestedOrganisation: draft.interestedOrganisation,
+          professionalExpertise: draft.professionalExpertise,
+          bio: draft.bio,
           isPrivate: draft.isPrivate,
         }),
       });
@@ -317,6 +338,18 @@ export default function Page() {
                 <PrivateProfile editing={editing} value={editing ? draft.isPrivate : Boolean(profile?.isPrivate)} onChange={(value) => setDraft({ ...draft, isPrivate: value })} />
                 <PhotoField editing={editing && canEditPhoto} shown={shownPhoto} onPick={pickPhoto} onRemove={clearPhoto} />
               </Card>
+              {volunteer ? (
+                <div className="md:col-span-2">
+                  <Card title="About you">
+                    <div className="grid gap-5 md:grid-cols-2">
+                      <ProfileField label="Address" editing={editing} value={draft.address} shown={profile?.address} maxLength={300} onChange={(value) => setDraft({ ...draft, address: value })} />
+                      <ProfileField label="Interested organisation" editing={editing} value={draft.interestedOrganisation} shown={profile?.interestedOrganisation} maxLength={200} onChange={(value) => setDraft({ ...draft, interestedOrganisation: value })} />
+                      <ProfileArea label="Professional expertise" editing={editing} value={draft.professionalExpertise} shown={profile?.professionalExpertise} maxLength={400} rows={3} placeholder="The skills and experience you bring" onChange={(value) => setDraft({ ...draft, professionalExpertise: value })} />
+                      <ProfileArea label="Bio" editing={editing} value={draft.bio} shown={profile?.bio} maxLength={1000} rows={5} placeholder="A short description of yourself" onChange={(value) => setDraft({ ...draft, bio: value })} />
+                    </div>
+                  </Card>
+                </div>
+              ) : null}
             </>
           ) : null}
           {tab === "Skills" ? (
@@ -749,6 +782,7 @@ function ProfileField({
   shown,
   onChange,
   inputMode,
+  maxLength,
 }: {
   label: string;
   editing: boolean;
@@ -756,6 +790,7 @@ function ProfileField({
   shown?: string | null;
   onChange: (value: string) => void;
   inputMode?: "numeric" | "text";
+  maxLength?: number;
 }) {
   if (!editing) return <Field label={label} value={shown} />;
   return (
@@ -764,8 +799,44 @@ function ProfileField({
       <input
         value={value}
         inputMode={inputMode}
+        maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}
         className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold text-ink outline-none focus:border-teal"
+      />
+    </label>
+  );
+}
+
+function ProfileArea({
+  label,
+  editing,
+  value,
+  shown,
+  onChange,
+  maxLength,
+  rows,
+  placeholder,
+}: {
+  label: string;
+  editing: boolean;
+  value: string;
+  shown?: string | null;
+  onChange: (value: string) => void;
+  maxLength: number;
+  rows: number;
+  placeholder: string;
+}) {
+  if (!editing) return <Field label={label} value={shown} />;
+  return (
+    <label className="grid gap-1 text-xs text-ink/45">
+      {label}
+      <textarea
+        value={value}
+        maxLength={maxLength}
+        rows={rows}
+        placeholder={placeholder}
+        onChange={(event) => onChange(event.target.value)}
+        className="resize-y rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold text-ink outline-none focus:border-teal"
       />
     </label>
   );

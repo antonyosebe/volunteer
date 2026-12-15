@@ -32,7 +32,7 @@ const sections: Section[] = [
     items: [
       {
         label: "Your account and profile",
-        body: "You provide your name, email, and a password to create an account. A volunteer can also add a phone number, photo, age, skills, hobbies, focus areas, workplace, city, country, and availability.",
+        body: "You provide your name, email, and a password to create an account. A volunteer can also add a phone number, photo, age, skills, hobbies, focus areas, workplace, address, interested organisation, professional expertise, a short bio, city, country, and availability.",
       },
       {
         label: "Your application",
@@ -40,7 +40,7 @@ const sections: Section[] = [
       },
       {
         label: "Your organisation",
-        body: "An organisation account provides the organisation name and email, and can add a city and country. An organisation also provides the details of each opportunity it posts, including the title, description, place, dates, and whether the role is paid.",
+        body: "An organisation account provides the organisation name and email, and can add a logo, city, country, address, mission, vision, description, and a donation link or account. An organisation also provides the details of each opportunity it posts, including the title, description, place, dates, and whether the role is paid.",
       },
       {
         label: "Messages to us",
@@ -77,7 +77,7 @@ const sections: Section[] = [
     items: [
       {
         label: "Anyone visiting the site",
-        body: "A visitor can read an approved organisation and an opportunity while that listing is posted. That public view is the organisation name, the place when one has been added, and the opportunity details.",
+        body: "A visitor can read an approved organisation and an opportunity while that listing is posted. That public view is the organisation name, logo, place, address, mission, vision, description, and donation details when the organisation has added them, and the opportunity details.",
       },
       {
         label: "You",

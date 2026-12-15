@@ -113,6 +113,27 @@ public class CommunityController : ControllerBase
         }
     }
 
+    [HttpGet("{clientId:guid}/search")]
+    public async Task<IActionResult> Search(Guid clientId, [FromQuery] string? q)
+    {
+        try
+        {
+            var people = await _users.SearchCommunity(clientId, q);
+            return Ok(people.Select(person => new
+            {
+                kind = person.Kind,
+                id = person.Id,
+                name = person.Name,
+                detail = person.Detail,
+                photoPath = person.PhotoPath
+            }));
+        }
+        catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.NoDataFound)
+        {
+            return NotFound(new { message = ex.MessageText });
+        }
+    }
+
     [HttpGet("{clientId:guid}/comments")]
     public async Task<IActionResult> Comments(Guid clientId)
     {

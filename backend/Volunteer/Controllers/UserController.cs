@@ -93,7 +93,7 @@ public class UserController
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "CALL p_getprofile(@ClientID, @FullName, @Email, @Phone, @Age, @Workplace, @Country, @City, @Availability, @ClientType, @IsActive, @Photo)",
+            "CALL p_getprofile(@ClientID, @FullName, @Email, @Phone, @Age, @Workplace, @Country, @City, @Availability, @ClientType, @IsActive, @Photo, @IsPrivate, @Address, @InterestedOrganisation, @ProfessionalExpertise, @Bio)",
             connection);
         command.Parameters.Add(new NpgsqlParameter("ClientID", NpgsqlDbType.Uuid) { Value = clientId });
         command.Parameters.Add(new NpgsqlParameter("FullName", NpgsqlDbType.Varchar) { Value = DBNull.Value });
@@ -107,6 +107,11 @@ public class UserController
         command.Parameters.Add(new NpgsqlParameter("ClientType", NpgsqlDbType.Varchar) { Value = DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("IsActive", NpgsqlDbType.Boolean) { Value = DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("Photo", NpgsqlDbType.Text) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("IsPrivate", NpgsqlDbType.Boolean) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("Address", NpgsqlDbType.Text) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("InterestedOrganisation", NpgsqlDbType.Text) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("ProfessionalExpertise", NpgsqlDbType.Text) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("Bio", NpgsqlDbType.Text) { Value = DBNull.Value });
 
         try
         {
@@ -121,6 +126,11 @@ public class UserController
             string clientType;
             bool isActive;
             string? photoPath;
+            bool isPrivate;
+            string? address;
+            string? interestedOrganisation;
+            string? professionalExpertise;
+            string? bio;
             await using (var reader = await command.ExecuteReaderAsync())
             {
                 if (!await reader.ReadAsync())
@@ -139,16 +149,11 @@ public class UserController
                 clientType = reader.GetString(8);
                 isActive = reader.GetBoolean(9);
                 photoPath = ReadOptionalString(reader, 10);
-            }
-
-            var isPrivate = false;
-            await using (var privacy = new NpgsqlCommand(
-                "SELECT COALESCE(profile.is_private, false) FROM t_volunteerprofile AS profile WHERE profile.client_id = @ClientID",
-                connection))
-            {
-                privacy.Parameters.Add(new NpgsqlParameter("ClientID", NpgsqlDbType.Uuid) { Value = clientId });
-                var value = await privacy.ExecuteScalarAsync();
-                isPrivate = value is bool flag && flag;
+                isPrivate = !reader.IsDBNull(11) && reader.GetBoolean(11);
+                address = ReadOptionalString(reader, 12);
+                interestedOrganisation = ReadOptionalString(reader, 13);
+                professionalExpertise = ReadOptionalString(reader, 14);
+                bio = ReadOptionalString(reader, 15);
             }
 
             return new VolunteerProfile(
@@ -161,6 +166,10 @@ public class UserController
                 country,
                 city,
                 availability,
+                address,
+                interestedOrganisation,
+                professionalExpertise,
+                bio,
                 clientType,
                 isActive,
                 photoPath,
@@ -180,12 +189,16 @@ public class UserController
         string? workplace,
         string? country,
         string? city,
-        string? availability)
+        string? availability,
+        string? address,
+        string? interestedOrganisation,
+        string? professionalExpertise,
+        string? bio)
     {
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "CALL p_addeditprofile(@ClientID, @FullName, @Phone, @Age, @Workplace, @Country, @City, @Availability)",
+            "CALL p_addeditprofile(@ClientID, @FullName, @Phone, @Age, @Workplace, @Country, @City, @Availability, @Address, @InterestedOrganisation, @ProfessionalExpertise, @Bio)",
             connection);
         command.Parameters.Add(new NpgsqlParameter("ClientID", NpgsqlDbType.Uuid) { Value = clientId });
         command.Parameters.Add(new NpgsqlParameter("FullName", NpgsqlDbType.Varchar) { Value = (object?)fullName ?? DBNull.Value });
@@ -195,6 +208,10 @@ public class UserController
         command.Parameters.Add(new NpgsqlParameter("Country", NpgsqlDbType.Varchar) { Value = (object?)country ?? DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("City", NpgsqlDbType.Varchar) { Value = (object?)city ?? DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("Availability", NpgsqlDbType.Varchar) { Value = (object?)availability ?? DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("Address", NpgsqlDbType.Text) { Value = (object?)address ?? DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("InterestedOrganisation", NpgsqlDbType.Text) { Value = (object?)interestedOrganisation ?? DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("ProfessionalExpertise", NpgsqlDbType.Text) { Value = (object?)professionalExpertise ?? DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("Bio", NpgsqlDbType.Text) { Value = (object?)bio ?? DBNull.Value });
         await command.ExecuteNonQueryAsync();
     }
 
@@ -288,18 +305,90 @@ public class UserController
         await command.ExecuteNonQueryAsync();
     }
 
-    public async Task EditOrganisation(Guid clientId, string? name, string? city, string? country)
+    public async Task EditOrganisation(
+        Guid clientId,
+        string? name,
+        string? city,
+        string? country,
+        string? address,
+        string? mission,
+        string? vision,
+        string? description,
+        string? donationLabel,
+        string? donationValue)
     {
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "CALL p_editorganisation(@ClientID, @Name, @City, @Country)",
+            "CALL p_editorganisation(@ClientID, @Name, @City, @Country, @Address, @Mission, @Vision, @Description, @DonationLabel, @DonationValue)",
             connection);
         command.Parameters.Add(new NpgsqlParameter("ClientID", NpgsqlDbType.Uuid) { Value = clientId });
         command.Parameters.Add(new NpgsqlParameter("Name", NpgsqlDbType.Varchar) { Value = (object?)name ?? DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("City", NpgsqlDbType.Varchar) { Value = (object?)city ?? DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("Country", NpgsqlDbType.Varchar) { Value = (object?)country ?? DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("Address", NpgsqlDbType.Text) { Value = (object?)address ?? DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("Mission", NpgsqlDbType.Text) { Value = (object?)mission ?? DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("Vision", NpgsqlDbType.Text) { Value = (object?)vision ?? DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("Description", NpgsqlDbType.Text) { Value = (object?)description ?? DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("DonationLabel", NpgsqlDbType.Varchar) { Value = (object?)donationLabel ?? DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("DonationValue", NpgsqlDbType.Text) { Value = (object?)donationValue ?? DBNull.Value });
         await command.ExecuteNonQueryAsync();
+    }
+
+    public async Task SetOrganisationLogo(Guid clientId, string? logoPath)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            "CALL p_setorganisationlogo(@ClientID, @LogoPath)",
+            connection);
+        command.Parameters.Add(new NpgsqlParameter("ClientID", NpgsqlDbType.Uuid) { Value = clientId });
+        command.Parameters.Add(new NpgsqlParameter("LogoPath", NpgsqlDbType.Text) { Value = (object?)logoPath ?? DBNull.Value });
+        await command.ExecuteNonQueryAsync();
+    }
+
+    public async Task<IReadOnlyList<PublicOrganisationListItem>> ListPublicOrganisations()
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT * FROM p_listpublicorganisations()", connection);
+        var rows = new List<PublicOrganisationListItem>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            rows.Add(new PublicOrganisationListItem(
+                reader.GetGuid(0),
+                reader.GetString(1),
+                ReadOptionalString(reader, 2),
+                ReadOptionalString(reader, 3)));
+        }
+
+        return rows;
+    }
+
+    public async Task<PublicOrganisation?> GetPublicOrganisation(Guid organisationId)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT * FROM p_getpublicorganisation(@OrganisationID)", connection);
+        command.Parameters.Add(new NpgsqlParameter("OrganisationID", NpgsqlDbType.Uuid) { Value = organisationId });
+        await using var reader = await command.ExecuteReaderAsync();
+        if (!await reader.ReadAsync())
+        {
+            return null;
+        }
+
+        return new PublicOrganisation(
+            reader.GetString(0),
+            ReadOptionalString(reader, 1),
+            ReadOptionalString(reader, 2),
+            ReadOptionalString(reader, 3),
+            ReadOptionalString(reader, 4),
+            ReadOptionalString(reader, 5),
+            ReadOptionalString(reader, 6),
+            ReadOptionalString(reader, 7),
+            ReadOptionalString(reader, 8),
+            ReadOptionalString(reader, 9));
     }
 
     public async Task<OrganisationAccount?> GetOrganisation(Guid clientId)
@@ -307,7 +396,7 @@ public class UserController
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(
-            "CALL p_getorganisation(@ClientID, @OrganisationID, @Name, @Email, @Country, @City, @Status, @MemberRole)",
+            "CALL p_getorganisation(@ClientID, @OrganisationID, @Name, @Email, @Country, @City, @Status, @MemberRole, @Address, @Mission, @Vision, @Description, @LogoPath, @DonationLabel, @DonationValue)",
             connection);
         command.Parameters.Add(new NpgsqlParameter("ClientID", NpgsqlDbType.Uuid) { Value = clientId });
         command.Parameters.Add(new NpgsqlParameter("OrganisationID", NpgsqlDbType.Uuid) { Value = DBNull.Value });
@@ -317,6 +406,13 @@ public class UserController
         command.Parameters.Add(new NpgsqlParameter("City", NpgsqlDbType.Varchar) { Value = DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("Status", NpgsqlDbType.Varchar) { Value = DBNull.Value });
         command.Parameters.Add(new NpgsqlParameter("MemberRole", NpgsqlDbType.Varchar) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("Address", NpgsqlDbType.Text) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("Mission", NpgsqlDbType.Text) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("Vision", NpgsqlDbType.Text) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("Description", NpgsqlDbType.Text) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("LogoPath", NpgsqlDbType.Text) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("DonationLabel", NpgsqlDbType.Varchar) { Value = DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("DonationValue", NpgsqlDbType.Text) { Value = DBNull.Value });
 
         try
         {
@@ -333,7 +429,14 @@ public class UserController
                 ReadOptionalString(reader, 3),
                 ReadOptionalString(reader, 4),
                 reader.GetString(5),
-                reader.GetString(6));
+                reader.GetString(6),
+                ReadOptionalString(reader, 7),
+                ReadOptionalString(reader, 8),
+                ReadOptionalString(reader, 9),
+                ReadOptionalString(reader, 10),
+                ReadOptionalString(reader, 11),
+                ReadOptionalString(reader, 12),
+                ReadOptionalString(reader, 13));
         }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.NoDataFound)
         {
@@ -402,6 +505,87 @@ public class UserController
         command.Parameters.Add(new NpgsqlParameter("PostID", NpgsqlDbType.Uuid) { Value = postId });
         var imagePath = await command.ExecuteScalarAsync();
         return imagePath is string path ? path : null;
+    }
+
+    public async Task<List<CommunityPerson>> SearchCommunity(Guid viewerId, string? query)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT * FROM p_searchcommunity(@ViewerID, @Query)", connection);
+        command.Parameters.Add(new NpgsqlParameter("ViewerID", NpgsqlDbType.Uuid) { Value = viewerId });
+        command.Parameters.Add(new NpgsqlParameter("Query", NpgsqlDbType.Text) { Value = (object?)query ?? DBNull.Value });
+        var rows = new List<CommunityPerson>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            rows.Add(new CommunityPerson(
+                reader.GetString(0),
+                reader.GetGuid(1),
+                reader.GetString(2),
+                ReadOptionalString(reader, 3),
+                ReadOptionalString(reader, 4)));
+        }
+
+        return rows;
+    }
+
+    public async Task<Guid> SendMessage(Guid senderId, Guid recipientId, string? body, string? imagePath)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT p_sendmessage(@SenderID, @RecipientID, @Body, @ImagePath)", connection);
+        command.Parameters.Add(new NpgsqlParameter("SenderID", NpgsqlDbType.Uuid) { Value = senderId });
+        command.Parameters.Add(new NpgsqlParameter("RecipientID", NpgsqlDbType.Uuid) { Value = recipientId });
+        command.Parameters.Add(new NpgsqlParameter("Body", NpgsqlDbType.Text) { Value = (object?)body ?? DBNull.Value });
+        command.Parameters.Add(new NpgsqlParameter("ImagePath", NpgsqlDbType.Text) { Value = (object?)imagePath ?? DBNull.Value });
+        var id = await command.ExecuteScalarAsync();
+        return id is Guid messageId ? messageId : Guid.Empty;
+    }
+
+    public async Task<List<MessageInboxItem>> ListMessageInbox(Guid clientId)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT * FROM p_listmessageinbox(@ClientID)", connection);
+        command.Parameters.Add(new NpgsqlParameter("ClientID", NpgsqlDbType.Uuid) { Value = clientId });
+        var rows = new List<MessageInboxItem>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            rows.Add(new MessageInboxItem(
+                reader.GetGuid(0),
+                reader.GetString(1),
+                ReadOptionalString(reader, 2),
+                reader.GetString(3),
+                reader.GetString(4),
+                reader.GetDateTime(5),
+                reader.GetInt32(6)));
+        }
+
+        return rows;
+    }
+
+    public async Task<List<DirectMessage>> ListMessageThread(Guid clientId, Guid otherId)
+    {
+        await using var connection = new NpgsqlConnection(_connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT * FROM p_listmessagethread(@ClientID, @OtherID)", connection);
+        command.Parameters.Add(new NpgsqlParameter("ClientID", NpgsqlDbType.Uuid) { Value = clientId });
+        command.Parameters.Add(new NpgsqlParameter("OtherID", NpgsqlDbType.Uuid) { Value = otherId });
+        var rows = new List<DirectMessage>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            rows.Add(new DirectMessage(
+                reader.GetGuid(0),
+                reader.GetGuid(1),
+                reader.GetString(2),
+                reader.GetDateTime(3),
+                reader.GetBoolean(4),
+                ReadOptionalString(reader, 5)));
+        }
+
+        return rows;
     }
 
     public async Task<List<CommunityPost>> ListCommunityPosts(Guid viewerId)
@@ -506,7 +690,28 @@ public sealed record OrganisationAccount(
     string? Country,
     string? City,
     string Status,
-    string MemberRole);
+    string MemberRole,
+    string? Address,
+    string? Mission,
+    string? Vision,
+    string? Description,
+    string? LogoPath,
+    string? DonationLabel,
+    string? DonationValue);
+
+public sealed record PublicOrganisationListItem(Guid Id, string Name, string? City, string? Country);
+
+public sealed record PublicOrganisation(
+    string Name,
+    string? Country,
+    string? City,
+    string? Address,
+    string? Mission,
+    string? Vision,
+    string? Description,
+    string? LogoPath,
+    string? DonationLabel,
+    string? DonationValue);
 
 public sealed record ProfileChoice(string Kind, int Id, string Name, bool Selected);
 
@@ -520,6 +725,10 @@ public sealed record VolunteerProfile(
     string? Country,
     string? City,
     string? Availability,
+    string? Address,
+    string? InterestedOrganisation,
+    string? ProfessionalExpertise,
+    string? Bio,
     string ClientType,
     bool IsActive,
     string? PhotoPath,
@@ -533,6 +742,30 @@ public sealed record CommunityComment(
     string? PhotoPath,
     string Body,
     DateTime CreatedAt);
+
+public sealed record MessageInboxItem(
+    Guid OtherId,
+    string FullName,
+    string? PhotoPath,
+    string ClientType,
+    string Body,
+    DateTime CreatedAt,
+    int Unread);
+
+public sealed record DirectMessage(
+    Guid MessageId,
+    Guid SenderId,
+    string Body,
+    DateTime CreatedAt,
+    bool Mine,
+    string? ImagePath);
+
+public sealed record CommunityPerson(
+    string Kind,
+    Guid Id,
+    string Name,
+    string? Detail,
+    string? PhotoPath);
 
 public sealed record CommunityPost(
     Guid PostId,

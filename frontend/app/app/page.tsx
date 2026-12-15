@@ -13,10 +13,12 @@ type Profile = {
   country: string | null;
   city: string | null;
   availability: string | null;
+  address: string | null;
+  interestedOrganisation: string | null;
+  professionalExpertise: string | null;
+  bio: string | null;
   photoPath: string | null;
 };
-
-const detailCount = 6;
 const monthApplications = [0, 0, 0, 0];
 const monthActivities = [0, 0, 0, 0, 0, 0, 0];
 
@@ -34,8 +36,13 @@ export default function Page() {
     { done: Boolean(profile?.phone), label: "Phone" },
     { done: Boolean(place), label: "Location" },
     { done: Boolean(profile?.availability), label: "Availability" },
+    { done: Boolean(profile?.address), label: "Address" },
+    { done: Boolean(profile?.interestedOrganisation), label: "Interested organisation" },
+    { done: Boolean(profile?.professionalExpertise), label: "Professional expertise" },
+    { done: Boolean(profile?.bio), label: "Bio" },
     { done: Boolean(profile?.photoPath), label: "Photo" },
   ];
+  const detailCount = checks.length;
   const doneCount = checks.filter((item) => item.done).length;
   const waiting = Boolean(session?.clientId) && !profileReady;
   const score = waiting ? null : Math.round((doneCount / detailCount) * 100);

@@ -10,6 +10,7 @@ const volunteerLinks = [
   { href: "/app", label: "Dashboard", icon: GridIcon },
   { href: "/app/profile", label: "Profile", icon: PersonIcon },
   { href: "/app/community", label: "Community", icon: CommunityIcon },
+  { href: "/app/messages", label: "Messages", icon: MessageIcon },
   { href: "/app/activities", label: "Activities", icon: ListIcon },
   { href: "/app/applications", label: "Applications", icon: ClipboardIcon },
   { href: "/app/discover", label: "Opportunities", icon: SearchIcon },
@@ -24,6 +25,7 @@ const adminLinks = [
 const organisationLinks = [
   { href: "/app", label: "Dashboard", icon: GridIcon },
   { href: "/app/organisation", label: "Profile", icon: PersonIcon },
+  { href: "/app/messages", label: "Messages", icon: MessageIcon },
   { href: "/app/opportunities", label: "Opportunities", icon: SearchIcon },
   { href: "/app/applications", label: "Applications", icon: ClipboardIcon },
 ];
@@ -164,6 +166,14 @@ function CommunityIcon() {
       <circle cx="10.8" cy="6.2" r="1.4" stroke="currentColor" strokeWidth="1.4" />
       <path d="M1.8 12.2c.5-1.7 1.8-2.5 3.7-2.5s3.2.8 3.7 2.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
       <path d="M9.2 9.8c1.4.1 2.4.7 2.9 2.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function MessageIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <path d="M2.5 3.5h11v7.2H6.2L3.2 13V3.5Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
     </svg>
   );
 }

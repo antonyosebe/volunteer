@@ -51,7 +51,11 @@ public class ProfileController : ControllerBase
                 request.Workplace,
                 request.Country,
                 request.City,
-                request.Availability);
+                request.Availability,
+                request.Address,
+                request.InterestedOrganisation,
+                request.ProfessionalExpertise,
+                request.Bio);
             if (request.IsPrivate.HasValue)
             {
                 await _users.SetProfilePrivate(clientId, request.IsPrivate.Value);
@@ -242,5 +246,9 @@ public sealed class ProfileRequest
     public string? Country { get; set; }
     public string? City { get; set; }
     public string? Availability { get; set; }
+    public string? Address { get; set; }
+    public string? InterestedOrganisation { get; set; }
+    public string? ProfessionalExpertise { get; set; }
+    public string? Bio { get; set; }
     public bool? IsPrivate { get; set; }
 }

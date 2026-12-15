@@ -5,6 +5,23 @@ import Link from "next/link";
 import { apiUrl } from "@/lib/api";
 import { initials, useSession } from "@/lib/session";
 
+type Person = {
+  kind: string;
+  id: string;
+  name: string;
+  detail: string | null;
+  photoPath: string | null;
+};
+
+type SearchKind = "all" | "user" | "organisation" | "volunteer";
+
+const searchKinds: { id: SearchKind; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "user", label: "User" },
+  { id: "organisation", label: "Organisation" },
+  { id: "volunteer", label: "Volunteer" },
+];
+
 type Post = {
   postId: string;
   clientId: string;
@@ -38,8 +55,13 @@ export default function Page() {
   const [preview, setPreview] = useState<string | null>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
+  const [composing, setComposing] = useState(false);
   const [commentPost, setCommentPost] = useState<string | null>(null);
   const [isPrivate, setIsPrivate] = useState(false);
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<SearchKind>("all");
+  const [people, setPeople] = useState<Person[]>([]);
+  const [searchSettled, setSearchSettled] = useState(true);
 
   useEffect(() => {
     if (!session?.clientId) return;
@@ -74,6 +96,38 @@ export default function Page() {
       ignore = true;
     };
   }, [session?.clientId]);
+
+  const needle = query.trim().toLowerCase();
+
+  useEffect(() => {
+    const clientId = session?.clientId;
+    if (!clientId || !needle) {
+      setPeople([]);
+      setSearchSettled(true);
+      return;
+    }
+    let ignore = false;
+    setPeople([]);
+    setSearchSettled(false);
+    const timer = setTimeout(() => {
+      void fetch(`${apiUrl}/api/community/${clientId}/search?q=${encodeURIComponent(needle)}`)
+        .then(async (response) => {
+          const rows = (await response.json().catch(() => null)) as Person[] | null;
+          if (ignore) return;
+          setPeople(response.ok && Array.isArray(rows) ? rows : []);
+        })
+        .catch(() => {
+          if (!ignore) setPeople([]);
+        })
+        .finally(() => {
+          if (!ignore) setSearchSettled(true);
+        });
+    }, 200);
+    return () => {
+      ignore = true;
+      clearTimeout(timer);
+    };
+  }, [needle, session?.clientId]);
 
   function clearPhoto() {
     setPhoto(null);
@@ -123,6 +177,7 @@ export default function Page() {
       }
       setText("");
       clearPhoto();
+      setComposing(false);
       const feed = await fetch(`${apiUrl}/api/community/${session.clientId}`);
       const rows = (await feed.json().catch(() => null)) as Post[] | null;
       if (feed.ok && Array.isArray(rows)) setPosts(rows);
@@ -163,6 +218,16 @@ export default function Page() {
     }
   }
 
+  const showPosts = kind === "all" || kind === "volunteer";
+  const visiblePosts = !showPosts
+    ? []
+    : needle
+      ? posts.filter((post) =>
+          [post.body, post.fullName, post.city, post.country].filter(Boolean).join(" ").toLowerCase().includes(needle),
+        )
+      : posts;
+  const matches = needle ? people.filter((person) => kind === "all" || person.kind === kind) : [];
+
   return (
     <div className="px-4 py-5 sm:px-6 sm:py-6">
       <p className="text-sm text-ink/45">
@@ -171,6 +236,37 @@ export default function Page() {
       <header className="mt-3 max-w-2xl">
         <h1 className="text-3xl font-semibold tracking-tight text-teal">Community</h1>
         <p className="mt-1 text-sm text-ink/55">See what other volunteers are doing.</p>
+        {session?.clientId ? (
+          <div className="mt-4">
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search a user, organisation, or volunteer"
+              aria-label="Search a user, organisation, or volunteer"
+              className="w-full rounded-lg border border-line px-3 py-2 text-sm text-ink outline-none focus:border-teal"
+            />
+            {needle ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {searchKinds.map((item) => {
+                  const selected = kind === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setKind(item.id)}
+                      className={`rounded-full border px-3 py-1 text-sm font-semibold ${
+                        selected ? "border-teal bg-teal/10 text-teal" : "border-line bg-white text-ink/60"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </header>
       {!session ? (
         <p className="mt-4 text-sm text-ink/60">
@@ -183,7 +279,19 @@ export default function Page() {
       {volunteer && isPrivate ? (
         <p className="mt-4 max-w-2xl text-sm text-ink/60">Your profile is private, so your posts and comments use the name Anonymous.</p>
       ) : null}
-      {volunteer ? (
+      {volunteer && !composing ? (
+        <button
+          type="button"
+          onClick={() => {
+            setMessage(null);
+            setComposing(true);
+          }}
+          className="mt-5 rounded-lg bg-teal px-3 py-2 text-sm font-semibold text-white hover:bg-teal/90"
+        >
+          Add post
+        </button>
+      ) : null}
+      {volunteer && composing ? (
         <form onSubmit={publish} className="mt-5 max-w-2xl rounded-3xl border border-line bg-white p-5">
           <label className="grid gap-2 text-sm font-medium text-ink">
             Share an update
@@ -216,16 +324,53 @@ export default function Page() {
               </button>
             ) : null}
           </div>
-          <button type="submit" disabled={pending} className="mt-3 rounded-lg bg-teal px-3 py-2 text-sm font-semibold text-white hover:bg-teal/90 disabled:opacity-60">
-            {pending ? "Posting" : "Post"}
-          </button>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setText("");
+                clearPhoto();
+                setComposing(false);
+              }}
+              className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium text-ink hover:bg-teal/5"
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={pending} className="rounded-lg bg-teal px-3 py-2 text-sm font-semibold text-white hover:bg-teal/90 disabled:opacity-60">
+              {pending ? "Posting" : "Post"}
+            </button>
+          </div>
         </form>
       ) : null}
       {message ? <p className="mt-4 text-sm font-medium text-teal">{message}</p> : null}
-      {session && ready && !message && posts.length === 0 ? <p className="mt-6 text-sm text-ink/60">No one has posted yet.</p> : null}
-      {posts.length > 0 ? (
+      {needle && matches.length > 0 ? (
+        <ul className="mt-6 grid max-w-2xl gap-3">
+          {matches.map((person) => (
+            <li key={`${person.kind}-${person.id}`} className="flex items-center gap-3 rounded-3xl border border-line bg-white p-4">
+              {person.photoPath ? (
+                <img src={`${apiUrl}/uploads/${person.photoPath}`} alt="" className="h-10 w-10 rounded-full object-cover" />
+              ) : (
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-teal/10 text-xs font-semibold text-teal">{initials(person.name)}</span>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-ink">{person.name}</p>
+                <p className="text-xs text-ink/45">{[personLabel(person.kind), person.detail].filter(Boolean).join(" · ")}</p>
+              </div>
+              {person.kind !== "organisation" && person.id !== session?.clientId ? (
+                <Link href={`/app/messages?with=${person.id}&name=${encodeURIComponent(person.name)}${person.photoPath ? `&photo=${encodeURIComponent(person.photoPath)}` : ""}`} className="shrink-0 text-sm font-semibold text-teal">
+                  Message
+                </Link>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {session && ready && searchSettled && visiblePosts.length === 0 && matches.length === 0 && (!message || needle) ? (
+        <p className="mt-6 text-sm text-ink/60">{needle ? emptySearch(query) : "No one has posted yet."}</p>
+      ) : null}
+      {visiblePosts.length > 0 ? (
         <ul className="mt-6 grid max-w-2xl gap-4">
-          {posts.map((post) => {
+          {visiblePosts.map((post) => {
             const place = [post.city, post.country].filter(Boolean).join(", ");
             return (
               <li key={post.postId} className="rounded-3xl border border-line bg-white p-5">
@@ -282,6 +427,16 @@ export default function Page() {
       ) : null}
     </div>
   );
+}
+
+function personLabel(kind: string) {
+  if (kind === "organisation") return "Organisation";
+  if (kind === "volunteer") return "Volunteer";
+  return "User";
+}
+
+function emptySearch(typed: string) {
+  return `No results "${typed.trim()}"`;
 }
 
 function showDate(value: string) {
