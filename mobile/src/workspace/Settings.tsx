@@ -52,6 +52,10 @@ export function Settings({ onBack }: { onBack: () => void }) {
         country: profile.country,
         city: profile.city,
         availability: profile.availability,
+        address: profile.address,
+        interestedOrganisation: profile.interestedOrganisation,
+        professionalExpertise: profile.professionalExpertise,
+        bio: profile.bio,
         isPrivate: next,
       });
     } catch (caught: unknown) {

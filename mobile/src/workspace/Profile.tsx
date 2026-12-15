@@ -17,6 +17,10 @@ type Draft = {
   country: string;
   city: string;
   availability: string;
+  address: string;
+  interestedOrganisation: string;
+  professionalExpertise: string;
+  bio: string;
   isPrivate: boolean;
 };
 
@@ -42,7 +46,8 @@ export function Profile({ onBack }: { onBack: () => void }) {
   const volunteer = (profile?.clientType || session?.clientType) === "volunteer";
   const photo = photoPick?.uri || mediaUrl(profile?.photoPath);
   const place = [profile?.city, profile?.country].filter(Boolean).join(", ");
-  const headline = (name.trim().split(/\s+/)[0] || name).toUpperCase();
+  const bio = (editing ? draft?.bio : profile?.bio)?.trim() || "";
+  const expertise = (editing ? draft?.professionalExpertise : profile?.professionalExpertise)?.trim() || "";
 
   useEffect(() => {
     if (!session?.clientId) return;
@@ -75,6 +80,10 @@ export function Profile({ onBack }: { onBack: () => void }) {
       country: profile?.country ?? "",
       city: profile?.city ?? "",
       availability: profile?.availability ?? "",
+      address: profile?.address ?? "",
+      interestedOrganisation: profile?.interestedOrganisation ?? "",
+      professionalExpertise: profile?.professionalExpertise ?? "",
+      bio: profile?.bio ?? "",
       isPrivate: Boolean(profile?.isPrivate),
     });
     setPhotoPick(null);
@@ -148,6 +157,10 @@ export function Profile({ onBack }: { onBack: () => void }) {
         country: volunteer ? draft.country.trim() || null : null,
         city: volunteer ? draft.city.trim() || null : null,
         availability: volunteer ? draft.availability.trim() || null : null,
+        address: volunteer ? draft.address.trim() || null : null,
+        interestedOrganisation: volunteer ? draft.interestedOrganisation.trim() || null : null,
+        professionalExpertise: volunteer ? draft.professionalExpertise.trim() || null : null,
+        bio: volunteer ? draft.bio.trim() || null : null,
         ...(volunteer ? { isPrivate: draft.isPrivate } : {}),
       });
       if (photoPick) {
@@ -168,6 +181,8 @@ export function Profile({ onBack }: { onBack: () => void }) {
   const facts = [
     profile?.phone ? { label: "Phone", value: profile.phone } : null,
     place ? { label: "Place", value: place } : null,
+    profile?.address ? { label: "Address", value: profile.address } : null,
+    profile?.interestedOrganisation ? { label: "Interested organisation", value: profile.interestedOrganisation } : null,
     profile?.workplace ? { label: "Workplace", value: profile.workplace } : null,
     profile?.availability ? { label: "Availability", value: profile.availability } : null,
     profile?.age ? { label: "Age", value: String(profile.age) } : null,
@@ -199,7 +214,13 @@ export function Profile({ onBack }: { onBack: () => void }) {
               </View>
             </View>
           </Pressable>
-          <Text style={styles.name}>{headline}</Text>
+          <Text style={styles.name}>{name}</Text>
+          {volunteer && !editing && (bio || expertise) ? (
+            <View style={styles.intro}>
+              {bio ? <Text style={styles.bio}>{bio}</Text> : null}
+              {expertise ? <Text style={styles.expertise}>{expertise}</Text> : null}
+            </View>
+          ) : null}
           {email ? (
             <Text style={styles.email}>
               <Text style={styles.emailLabel}>Email </Text>
@@ -212,9 +233,32 @@ export function Profile({ onBack }: { onBack: () => void }) {
         {editing && draft ? (
           <View style={styles.form}>
             <Field label="Full name" value={draft.fullName} onChangeText={(fullName) => setDraft({ ...draft, fullName })} autoCapitalize="words" />
+            {volunteer ? (
+              <>
+                <Field
+                  label="Bio"
+                  value={draft.bio}
+                  maxLength={1000}
+                  multiline
+                  style={{ minHeight: 120 }}
+                  placeholder="A short description of yourself"
+                  onChangeText={(bio) => setDraft({ ...draft, bio })}
+                />
+                <Field
+                  label="Professional expertise"
+                  value={draft.professionalExpertise}
+                  maxLength={400}
+                  multiline
+                  placeholder="The skills and experience you bring"
+                  onChangeText={(professionalExpertise) => setDraft({ ...draft, professionalExpertise })}
+                />
+              </>
+            ) : null}
             <Field label="Phone" value={draft.phone} onChangeText={(phone) => setDraft({ ...draft, phone })} keyboardType="phone-pad" />
             {volunteer ? (
               <>
+                <Field label="Address" value={draft.address} maxLength={300} onChangeText={(address) => setDraft({ ...draft, address })} />
+                <Field label="Interested organisation" value={draft.interestedOrganisation} maxLength={200} onChangeText={(interestedOrganisation) => setDraft({ ...draft, interestedOrganisation })} />
                 <Field label="City" value={draft.city} onChangeText={(city) => setDraft({ ...draft, city })} />
                 <Field label="Country" value={draft.country} onChangeText={(country) => setDraft({ ...draft, country })} />
                 <Field label="Workplace" value={draft.workplace} onChangeText={(workplace) => setDraft({ ...draft, workplace })} />
@@ -347,9 +391,26 @@ const styles = StyleSheet.create({
   },
   name: {
     color: colors.ink,
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: "700",
-    letterSpacing: 0.6,
+    textAlign: "center",
+  },
+  intro: {
+    alignSelf: "stretch",
+    gap: 6,
+    marginTop: 4,
+  },
+  bio: {
+    color: colors.ink,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: "center",
+  },
+  expertise: {
+    color: colors.teal,
+    fontSize: 14,
+    fontWeight: "700",
+    lineHeight: 20,
     textAlign: "center",
   },
   email: {

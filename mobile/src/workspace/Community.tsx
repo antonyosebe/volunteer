@@ -10,6 +10,8 @@ import {
   Text,
   TextInput,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from "react-native";
 import {
   addComment,
@@ -19,15 +21,37 @@ import {
   listCommunity,
   mediaUrl,
   publishUpdate,
+  searchCommunity,
   type CommunityComment,
+  type CommunityPerson,
   type CommunityPost,
 } from "../api";
 import { formatDay, initials } from "../format";
 import { useSession } from "../session";
 import { colors } from "../theme";
 
-export function Community() {
+function personLabel(kind: string) {
+  if (kind === "organisation") return "Organisation";
+  if (kind === "volunteer") return "Volunteer";
+  return "User";
+}
+
+function emptySearch(typed: string) {
+  return `No results "${typed.trim()}"`;
+}
+
+export function Community({
+  query,
+  onHeaderChange,
+  onMessage,
+}: {
+  query: string;
+  onHeaderChange?: (visible: boolean) => void;
+  onMessage?: (person: CommunityPerson) => void;
+}) {
   const listRef = useRef<FlatList<CommunityPost>>(null);
+  const scrollOffset = useRef(0);
+  const headerVisible = useRef(true);
   const { session } = useSession();
   const volunteer = session?.clientType === "volunteer";
   const clientId = session?.clientId;
@@ -42,6 +66,7 @@ export function Community() {
   const [notice, setNotice] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [sending, setSending] = useState<string | null>(null);
+  const [people, setPeople] = useState<CommunityPerson[]>([]);
 
   const load = useCallback(async (mode: "initial" | "refresh" = "initial") => {
     if (!clientId) {
@@ -51,9 +76,14 @@ export function Community() {
     if (mode === "refresh") setRefreshing(true);
     else setStatus("loading");
     try {
-      const [feed, thread] = await Promise.all([listCommunity(clientId), listComments(clientId)]);
+      const [feed, thread, directory] = await Promise.all([
+        listCommunity(clientId),
+        listComments(clientId),
+        searchCommunity(clientId, "").catch(() => [] as CommunityPerson[]),
+      ]);
       setPosts(Array.isArray(feed) ? feed : []);
       setComments(Array.isArray(thread) ? thread : []);
+      setPeople(Array.isArray(directory) ? directory : []);
       setError(null);
       setStatus("ready");
     } catch (caught) {
@@ -67,6 +97,26 @@ export function Community() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (composing) {
+      headerVisible.current = true;
+      onHeaderChange?.(true);
+    }
+  }, [composing, onHeaderChange]);
+
+  function onFeedScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
+    const y = event.nativeEvent.contentOffset.y;
+    const delta = y - scrollOffset.current;
+    scrollOffset.current = y;
+    const visible = y <= 8 || delta < -10;
+    const hidden = y > 24 && delta > 10;
+    const next = hidden ? false : visible ? true : headerVisible.current;
+    if (next !== headerVisible.current) {
+      headerVisible.current = next;
+      onHeaderChange?.(next);
+    }
+  }
 
   async function publish() {
     if (!clientId) return;
@@ -127,6 +177,18 @@ export function Community() {
     }
   }
 
+  const needle = query.trim().toLowerCase();
+  const visible = needle
+    ? posts.filter((post) =>
+        [post.body, post.fullName, post.city, post.country].filter(Boolean).join(" ").toLowerCase().includes(needle),
+      )
+    : posts;
+  const matches = needle
+    ? people.filter((person) =>
+        [person.name, person.detail, personLabel(person.kind)].filter(Boolean).join(" ").toLowerCase().includes(needle),
+      )
+    : [];
+
   if (!clientId) {
     return (
       <View style={styles.center}>
@@ -151,14 +213,15 @@ export function Community() {
       ) : (
         <FlatList
           ref={listRef}
-          data={composing ? [] : posts}
+          data={composing ? [] : visible}
           keyExtractor={(item) => item.postId}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load("refresh")} tintColor={colors.teal} />}
-          contentContainerStyle={[styles.list, volunteer && styles.listWithFab]}
+          contentContainerStyle={[styles.list, volunteer && !composing && styles.listWithFab]}
           keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          onScroll={onFeedScroll}
           ListHeaderComponent={
             <View style={styles.headerBlock}>
-              <Text style={styles.lead}>See what other volunteers are doing.</Text>
               {composing ? (
                 <View style={styles.composer}>
                   <Text style={styles.sheetTitle}>New post</Text>
@@ -191,7 +254,40 @@ export function Community() {
               ) : notice ? (
                 <Text style={styles.notice}>{notice}</Text>
               ) : null}
-              {!composing && posts.length === 0 ? <Text style={styles.message}>No one has posted yet.</Text> : null}
+              {!composing && matches.length > 0 ? (
+                <View style={styles.people}>
+                  {matches.map((person) => {
+                    const photo = mediaUrl(person.photoPath);
+                    const canMessage = Boolean(onMessage) && person.kind !== "organisation" && person.id !== clientId;
+                    return (
+                      <View key={`${person.kind}-${person.id}`} style={styles.person}>
+                        {photo ? (
+                          <Image source={{ uri: photo }} style={styles.avatar} />
+                        ) : (
+                          <View style={styles.avatarFallback}>
+                            <Text style={styles.avatarText}>{initials(person.name)}</Text>
+                          </View>
+                        )}
+                        <View style={styles.authorCopy}>
+                          <Text style={styles.name}>{person.name}</Text>
+                          <Text style={styles.meta}>{[personLabel(person.kind), person.detail].filter(Boolean).join(" · ")}</Text>
+                        </View>
+                        {canMessage ? (
+                          <Pressable accessibilityRole="button" onPress={() => onMessage?.(person)} hitSlop={6}>
+                            <Text style={styles.messageAction}>Message</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
+              {!composing && needle && matches.length === 0 && visible.length === 0 ? (
+                <Text style={styles.message}>{emptySearch(query)}</Text>
+              ) : null}
+              {!composing && !needle && posts.length === 0 ? (
+                <Text style={styles.message}>No one has posted yet.</Text>
+              ) : null}
             </View>
           }
           renderItem={({ item }) => (
@@ -424,11 +520,6 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     gap: 8,
   },
-  lead: {
-    color: colors.muted,
-    fontSize: 14,
-    lineHeight: 20,
-  },
   composerInput: {
     minHeight: 84,
     borderRadius: 12,
@@ -457,6 +548,19 @@ const styles = StyleSheet.create({
     color: colors.danger,
     fontSize: 13,
     fontWeight: "600",
+  },
+  people: {
+    gap: 8,
+    marginTop: 4,
+  },
+  person: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
+    padding: 12,
   },
   message: {
     color: colors.muted,
@@ -509,6 +613,11 @@ const styles = StyleSheet.create({
   name: {
     color: colors.ink,
     fontSize: 14,
+    fontWeight: "700",
+  },
+  messageAction: {
+    color: colors.teal,
+    fontSize: 13,
     fontWeight: "700",
   },
   meta: {

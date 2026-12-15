@@ -42,7 +42,7 @@ export const privacySections: LegalSection[] = [
     items: [
       {
         label: "Your account and profile",
-        body: "You provide your name, email, and a password to create an account. A volunteer can also add a phone number, photo, age, workplace, city, country, and availability.",
+        body: "You provide your name, email, and a password to create an account. A volunteer can also add a phone number, photo, age, workplace, address, interested organisation, professional expertise, a short bio, city, country, and availability.",
       },
       {
         label: "Your application",

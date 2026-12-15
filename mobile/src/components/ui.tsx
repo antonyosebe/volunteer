@@ -19,6 +19,8 @@ export function Field({
   shown,
   onToggleSecure,
   compact,
+  multiline,
+  style,
   ...input
 }: TextInputProps & {
   label: string;
@@ -30,13 +32,15 @@ export function Field({
   return (
     <View style={styles.field}>
       <Text style={[styles.label, compact && styles.labelCompact]}>{label}</Text>
-      <View style={styles.inputRow}>
+      <View style={[styles.inputRow, multiline && styles.inputRowMulti]}>
         <TextInput
           {...input}
           accessibilityLabel={label}
+          multiline={multiline}
           secureTextEntry={secure && !shown}
           placeholderTextColor="#9a948c"
-          style={[styles.input, compact && styles.inputCompact]}
+          textAlignVertical={multiline ? "top" : "center"}
+          style={[styles.input, compact && styles.inputCompact, multiline && styles.inputMulti, style]}
         />
         {secure ? (
           <Pressable onPress={onToggleSecure} hitSlop={8} accessibilityRole="button">
@@ -125,6 +129,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.field,
     paddingHorizontal: 14,
   },
+  inputRowMulti: {
+    alignItems: "flex-start",
+  },
   input: {
     flex: 1,
     color: colors.ink,
@@ -134,6 +141,9 @@ const styles = StyleSheet.create({
   inputCompact: {
     fontSize: 13,
     paddingVertical: 10,
+  },
+  inputMulti: {
+    minHeight: 96,
   },
   toggle: {
     color: colors.teal,

@@ -125,9 +125,21 @@ export type Profile = {
   country: string | null;
   city: string | null;
   availability: string | null;
+  address: string | null;
+  interestedOrganisation: string | null;
+  professionalExpertise: string | null;
+  bio: string | null;
   clientType: string;
   photoPath: string | null;
   isPrivate?: boolean;
+};
+
+export type CommunityPerson = {
+  kind: string;
+  id: string;
+  name: string;
+  detail: string | null;
+  photoPath: string | null;
 };
 
 export type CommunityPost = {
@@ -282,6 +294,10 @@ export type ProfileUpdate = {
   country: string | null;
   city: string | null;
   availability: string | null;
+  address: string | null;
+  interestedOrganisation: string | null;
+  professionalExpertise: string | null;
+  bio: string | null;
   isPrivate?: boolean;
 };
 
@@ -317,8 +333,95 @@ export async function saveProfilePhoto(clientId: string, file: { uri: string; na
   return payload;
 }
 
+export type MessageInboxItem = {
+  otherId: string;
+  fullName: string;
+  photoPath: string | null;
+  clientType: string;
+  body: string;
+  createdAt: string;
+  unread: number;
+};
+
+export type DirectMessage = {
+  messageId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+  mine: boolean;
+  imagePath?: string | null;
+};
+
+export type MessageFile = {
+  uri: string;
+  name: string;
+  type: string;
+  base64?: string;
+};
+
+function bytesFromBase64(value: string): Uint8Array {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes;
+}
+
+export function listMessageInbox(clientId: string) {
+  return get<MessageInboxItem[]>(`/api/messages/${clientId}`);
+}
+
+export function listMessageThread(clientId: string, otherId: string) {
+  return get<DirectMessage[]>(`/api/messages/${clientId}/${otherId}`);
+}
+
+export async function sendMessage(clientId: string, recipientId: string, body: string, file?: MessageFile) {
+  const form = new FormData();
+  form.append("recipientId", recipientId);
+  form.append("body", body);
+  if (file) {
+    if (Platform.OS === "web") {
+      const fetched = await fetch(file.uri);
+      const blob = await fetched.blob();
+      form.append("photo", new File([blob], file.name, { type: file.type || blob.type || "image/jpeg" }));
+    } else if (file.base64) {
+      const bytes = bytesFromBase64(file.base64);
+      form.append("photo", { name: file.name, type: file.type || "image/jpeg", bytes: () => bytes } as unknown as Blob);
+    } else {
+      throw new ApiError("Could not read that attachment. Choose the photo again.");
+    }
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(`${apiUrl}/api/messages/${clientId}`, {
+      method: "POST",
+      headers: { Accept: "application/json" },
+      body: form,
+    });
+  } catch (caught: unknown) {
+    if (caught instanceof ApiError) throw caught;
+    const detail = caught instanceof Error ? caught.message.replace(/^fetch failed:\s*/i, "") : "";
+    if (!detail || /network request failed|failed to connect|unable to resolve/i.test(detail)) {
+      throw new ApiError(`The Volunteer API is not reachable at ${apiUrl.replace(/^https?:\/\//, "")}.`);
+    }
+    throw new ApiError(detail);
+  }
+
+  const payload = (await response.json().catch(() => null)) as MessageBody | null;
+  if (!response.ok) {
+    throw new ApiError(payload?.message ?? "Could not send this message.");
+  }
+  return payload;
+}
+
 export function listCommunity(clientId: string) {
   return get<CommunityPost[]>(`/api/community/${clientId}`);
+}
+
+export function searchCommunity(clientId: string, query: string) {
+  return get<CommunityPerson[]>(`/api/community/${clientId}/search?q=${encodeURIComponent(query)}`);
 }
 
 export function listComments(clientId: string) {
