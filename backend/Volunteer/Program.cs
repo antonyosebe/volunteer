@@ -1,11 +1,28 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.OpenApi;
+using Npgsql;
 using Volunteer;
 using Volunteer.Controllers;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(port))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+
+builder.Configuration["ConnectionStrings:Database"] = DatabaseConnection.Resolve(builder.Configuration);
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
@@ -21,15 +38,33 @@ builder.Services.AddScoped<UserController>();
 builder.Services.AddSingleton<SessionStore>();
 builder.Services.AddCors(options =>
 {
+    var allowedOrigins = (builder.Configuration["Cors:Origins"]
+            ?? Environment.GetEnvironmentVariable("CORS_ORIGINS")
+            ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     options.AddDefaultPolicy(policy =>
         policy.SetIsOriginAllowed(origin =>
-            Uri.TryCreate(origin, UriKind.Absolute, out var uri)
-            && uri.Host is "localhost" or "127.0.0.1")
+            {
+                if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri))
+                {
+                    return false;
+                }
+
+                if (uri.Host is "localhost" or "127.0.0.1")
+                {
+                    return true;
+                }
+
+                return allowedOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase);
+            })
             .AllowAnyHeader()
             .AllowAnyMethod());
 });
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -39,7 +74,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-if (!app.Environment.IsDevelopment())
+if (!app.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(port))
 {
     app.UseHttpsRedirection();
 }
@@ -61,6 +96,16 @@ if (app.Environment.IsDevelopment())
 app.UseRouting();
 app.UseCors();
 app.UseAuthorization();
+
+app.MapGet("/api/health", async (IConfiguration configuration) =>
+{
+    var connectionString = configuration.GetConnectionString("Database");
+    await using var connection = new NpgsqlConnection(connectionString);
+    await connection.OpenAsync();
+    await using var command = new NpgsqlCommand("select 1", connection);
+    await command.ExecuteScalarAsync();
+    return Results.Ok(new { status = "ok" });
+});
 
 app.MapStaticAssets();
 

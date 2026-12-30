@@ -8,7 +8,7 @@ export default function Page() {
       <section className="relative isolate min-h-[380px] overflow-hidden text-white">
         <Image src="/hero-community.png" alt="" fill priority className="object-cover" sizes="100vw" />
         <div className="absolute inset-0 bg-gradient-to-r from-teal/90 via-teal/70 to-teal/35" />
-        <div className="relative mx-auto flex min-h-[380px] max-w-3xl flex-col items-center justify-center px-4 pb-16 text-center">
+        <div className="relative mx-auto flex min-h-[380px] max-w-3xl flex-col items-center justify-center px-4 pb-16 pt-16 text-center">
           <p className="text-sm font-medium uppercase tracking-wide text-orange">Contact us</p>
           <h1 className="mt-3 text-4xl font-semibold leading-tight sm:text-6xl">
             Write to <span className="font-script text-5xl text-orange sm:text-7xl">us</span>.

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { BrandMark } from "@/lib/brand";
 
@@ -11,11 +12,20 @@ const links = [
   { href: "/opportunities", label: "Opportunities" },
 ];
 
+const heroPaths = new Set(["/", "/about", "/contact"]);
+
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const overHero = heroPaths.has(usePathname());
 
   return (
-    <header className="relative z-30 bg-teal text-white">
+    <header
+      className={
+        overHero
+          ? "absolute inset-x-0 top-0 z-30 bg-gradient-to-b from-black/45 via-black/20 to-transparent text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.45)]"
+          : "relative z-30 bg-teal text-white"
+      }
+    >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
         <Link href="/" className="flex items-center">
           <BrandMark tone="white" />

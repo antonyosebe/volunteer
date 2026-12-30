@@ -43,7 +43,7 @@ export default function Home() {
           sizes="100vw"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-teal/90 via-teal/65 to-teal/25" />
-        <div className="relative z-10 mx-auto flex min-h-[620px] max-w-3xl flex-col items-center justify-center px-4 pb-24 text-center">
+        <div className="relative z-10 mx-auto flex min-h-[620px] max-w-3xl flex-col items-center justify-center px-4 pb-24 pt-16 text-center">
           <h1 className="text-4xl font-semibold leading-tight sm:text-6xl">
             Make a <span className="font-script text-5xl text-black sm:text-7xl">difference</span> wherever you go.
           </h1>

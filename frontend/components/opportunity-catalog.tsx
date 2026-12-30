@@ -9,7 +9,7 @@ export async function OpportunityCatalog({ basePath, flush = false }: { basePath
     <div className={flush ? "px-6 py-6" : "mx-auto max-w-6xl px-4 py-10"}>
       <header className="max-w-2xl">
         <h1 className="text-4xl font-semibold tracking-tight text-teal">
-          Opportunities to <span className="font-script text-5xl text-orange">join</span>
+          Opportunities for <span className="font-script text-5xl text-orange">you</span>
         </h1>
         <p className="mt-3 text-sm leading-6 text-ink/60">Open a listing to read it and apply. You can browse without an account.</p>
       </header>
