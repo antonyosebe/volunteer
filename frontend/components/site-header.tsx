@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { BrandMark } from "@/lib/brand";
 
@@ -14,9 +13,9 @@ const links = [
 
 const heroPaths = new Set(["/", "/about", "/contact"]);
 
-export function SiteHeader() {
+export function SiteHeader({ path }: { path: string }) {
   const [open, setOpen] = useState(false);
-  const overHero = heroPaths.has(usePathname());
+  const overHero = heroPaths.has(path);
 
   return (
     <header

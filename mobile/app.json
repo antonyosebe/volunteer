@@ -2,6 +2,7 @@
   "expo": {
     "name": "try volunteer",
     "slug": "volunteer",
+    "owner": "osebeantonys-team",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -15,14 +16,19 @@
       }
     },
     "android": {
+      "package": "com.tujitolee.volunteer",
+      "versionCode": 3,
       "usesCleartextTraffic": true,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -51,6 +57,11 @@
           "imageWidth": 280
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f6b13c86-a1b0-4dca-b442-26f7bdf1d262"
+      }
+    }
   }
 }

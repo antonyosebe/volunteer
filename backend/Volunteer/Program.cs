@@ -56,6 +56,12 @@ builder.Services.AddCors(options =>
                     return true;
                 }
 
+                if (uri.Scheme == Uri.UriSchemeHttps
+                    && uri.Host.EndsWith(".onrender.com", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
                 return allowedOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase);
             })
             .AllowAnyHeader()
