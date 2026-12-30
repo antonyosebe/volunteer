@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: tujitolee-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/Volunteer/Dockerfile
+    dockerContext: ./backend/Volunteer
+    healthCheckPath: /api/health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ConnectionStrings__Database
+        sync: false
