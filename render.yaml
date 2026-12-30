@@ -5,7 +5,7 @@ services:
     plan: free
     region: frankfurt
     dockerfilePath: ./backend/Volunteer/Dockerfile
-    dockerContext: ./backend/Volunteer
+    dockerContext: .
     healthCheckPath: /api/health
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
